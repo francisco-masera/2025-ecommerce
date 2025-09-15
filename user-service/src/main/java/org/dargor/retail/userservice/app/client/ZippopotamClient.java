@@ -36,10 +36,7 @@ public class ZippopotamClient {
                log.error("Failed to fetch location info for zip code {}: {}", zipCode, error.getMessage());
                return Mono.error(
                      new RuntimeException(String.format("Failed to fetch location info for zip code %s: %s", zipCode, error.getMessage())));
-            })
-            .doOnSuccess(response -> {
-               log.info("Location info for zip code {} fetched successfully: {}", zipCode, response);
-            });
+            }).doOnSuccess(response -> log.info("Location info for zip code {} fetched successfully: {}", zipCode, response));
    }
 
 }
