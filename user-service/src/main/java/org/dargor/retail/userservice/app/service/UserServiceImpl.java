@@ -61,19 +61,18 @@ public class UserServiceImpl implements UserService {
             .just(request)
             .flatMap(this::checkEmailExists)
             .flatMap(this::persistUser)
-            .onErrorResume(error -> Mono.error(
-                  new RuntimeException(String.format("Failed to create user with email %s: %s", request.email(), error.getMessage()))))
             .doOnSuccess(response -> log.info("Created user with email {} and username {}", request.email(), request.username()));
    }
 
    private Mono<UserCreationRequestDto> checkEmailExists(UserCreationRequestDto request) {
       log.info("Checking if user with email {} already exists", request.email());
-      return userRepository
-            .existsByEmail(request.email())
-            .flatMap(exists -> exists
-                  ? Mono.error(new RuntimeException(String.format("User with email %s already exists", request.email())))
-                  : Mono.just(request))
-            .doOnSuccess(response -> log.info("User with email {} doesn't exist. Good to proceed.", request.email()));
+      return userRepository.existsByEmail(request.email()).flatMap(exists -> {
+         if (exists) {
+            log.error("User with email {} already exists", request.email());
+            return Mono.error(new RuntimeException(String.format("User with email %s already exists", request.email())));
+         }
+         return Mono.just(request);
+      }).doOnSuccess(response -> log.info("User with email {} doesn't exist. Good to proceed.", request.email()));
    }
 
    private Mono<UserCreationResponseDto> persistUser(UserCreationRequestDto request) {
@@ -88,6 +87,10 @@ public class UserServiceImpl implements UserService {
                return userEntity;
             })
             .flatMap(userRepository::save)
+            .onErrorResume(error -> {
+               log.error("Failed to persist user with email {}", request.email());
+               return Mono.error(new RuntimeException(String.format("Failed to persist user with email %s: %s", request.email(), error.getMessage())));
+            })
             .flatMap(userEntity -> addressService
                   .saveAddress(request.address())
                   .map(address -> userMapper.toUserCreationResponseDto(userEntity, address)))
